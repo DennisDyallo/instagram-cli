@@ -66,3 +66,17 @@ test.serial(
 		});
 	},
 );
+
+test.serial(
+	'SessionManager: session save leaves no temporary file',
+	async t => {
+		await withTempUsersDir(async tmpDir => {
+			const manager = new SessionManager('test-user-atomic');
+			await manager.saveSession({test: 'data'});
+
+			const sessionDirectory = path.join(tmpDir, 'test-user-atomic');
+			const files = await fs.readdir(sessionDirectory);
+			t.deepEqual(files, ['session.ts.json']);
+		});
+	},
+);

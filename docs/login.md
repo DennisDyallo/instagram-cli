@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Instagram CLI implements a multi-stage login flow that handles various authentication scenarios including session-based login, username/password authentication, 2FA, and challenge-based verification. Login flow is a bit of back-and-forth between the CLI UI component (`login.tsx`) and the `InstagramClient` methods.
+The Instagram CLI implements a multi-stage login flow that handles browser-based authentication, session-based login, username/password authentication, 2FA, and challenge-based verification. Login flow is a bit of back-and-forth between the CLI UI component (`login.tsx`) and the `InstagramClient` methods.
 
 ## Login Flow States
 
@@ -44,6 +44,25 @@ graph TD
     C -->|Error| G[Show error]
 ```
 
+### Browser Login
+
+Browser login keeps Meta/Facebook login, passkeys, OTP, account selection, and
+consent in a visible browser controlled by the user. The CLI waits for the
+resulting Instagram cookies, validates them with a single read-only private API
+request, and saves the session only when the returned account matches.
+
+Install Playwright's Chromium once:
+
+```bash
+npx playwright-core install chromium
+```
+
+Then run:
+
+```bash
+instagram-cli auth login --browser --username <username>
+```
+
 ### 3. Two-Factor Authentication
 
 ```mermaid
@@ -72,6 +91,7 @@ graph TD
 ### InstagramClient Methods
 
 - **`login(username, password)`**: Primary credential-based login
+- **`loginByBrowser(username)`**: Headed browser login and validated session import
 - **`loginBySession()`**: Session restoration login
 - **`twoFactorLogin({verificationCode, twoFactorIdentifier, totp_two_factor_on})`**: 2FA completion
 - **`startChallenge()`**: Initiates challenge flow

@@ -23,13 +23,21 @@ export const options = zod.object({
 				description: 'Force re-login with username/password (interactive form)',
 			}),
 		),
+	browser: zod
+		.boolean()
+		.default(false)
+		.describe(
+			option({
+				description: 'Login in a headed browser and import the session',
+			}),
+		),
 	username: zod
 		.string()
 		.optional()
 		.describe(
 			option({
 				alias: 'u',
-				description: 'Username for non-interactive login (requires --password)',
+				description: 'Username for browser or non-interactive login',
 			}),
 		),
 	password: zod
@@ -171,6 +179,38 @@ export default function Login({options}: Properties) {
 
 	useEffect(() => {
 		const run = async () => {
+			if (options.browser) {
+				const config = ConfigManager.getInstance();
+				await config.initialize();
+				const browserUsername =
+					options.username ??
+					config.get<string | undefined>('login.currentUsername') ??
+					config.get<string | undefined>('login.defaultUsername');
+
+				if (!browserUsername) {
+					setMessage('Browser login requires --username on the first login.');
+					setMode('error');
+					return;
+				}
+
+				const browserClient = new InstagramClient();
+				setClient(browserClient);
+				setMessage('Opening headed browser login...');
+				const result = await browserClient.loginByBrowser(browserUsername, {
+					onStatus: setMessage,
+				});
+
+				if (result.success) {
+					setMessage(`Logged in as @${result.username}`);
+					setMode('success');
+				} else {
+					setMessage(`Browser login failed: ${result.error}`);
+					setMode('error');
+				}
+
+				return;
+			}
+
 			// Non-interactive mode: --username and --password provided
 			if (options.username && options.password) {
 				const nonInteractiveClient = new InstagramClient();
@@ -274,7 +314,13 @@ export default function Login({options}: Properties) {
 		};
 
 		void run();
-	}, [options.refresh, options.username, options.password, options.totp]);
+	}, [
+		options.browser,
+		options.refresh,
+		options.username,
+		options.password,
+		options.totp,
+	]);
 
 	if (mode === 'error') {
 		return (

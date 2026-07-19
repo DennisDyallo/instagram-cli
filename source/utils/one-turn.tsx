@@ -104,6 +104,7 @@ export function OneTurnCommand({
 }: OneTurnCommandProperties): React.ReactElement {
 	const {client, isLoading, error} = useInstagramClient(username, {
 		realtime: false,
+		postLoginFlow: false,
 	});
 	const isJson = output === 'json';
 

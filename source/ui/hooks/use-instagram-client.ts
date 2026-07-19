@@ -14,6 +14,7 @@ type UseInstagramClientResult = {
 
 type InstagramClientOptions = {
 	realtime?: boolean;
+	postLoginFlow?: boolean;
 };
 
 export function useInstagramClient(
@@ -57,6 +58,7 @@ export function useInstagramClient(
 				const instagramClient = new InstagramClient(targetUsername);
 				const loginResult = await instagramClient.loginBySession({
 					initializeRealtime: options.realtime ?? true,
+					runPostLoginFlow: options.postLoginFlow ?? true,
 				});
 
 				if (!loginResult.success) {
@@ -90,7 +92,7 @@ export function useInstagramClient(
 		};
 
 		void initializeClient();
-	}, [usernameArgument, options.realtime]);
+	}, [usernameArgument, options.realtime, options.postLoginFlow]);
 
 	return {client, isLoading, error};
 }

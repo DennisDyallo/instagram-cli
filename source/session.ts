@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {ConfigManager} from './config.js';
 import {createContextualLogger} from './utils/logger.js';
 
@@ -35,15 +36,22 @@ export class SessionManager {
 	public async saveSession(serializedState: SerializedState): Promise<void> {
 		await this.ensureSessionDir();
 		const sessionPath = this.getSessionPath();
+		const pendingSessionPath = `${sessionPath}.${randomUUID()}.tmp`;
 
 		try {
 			// Remove constants to always use the latest version
 			const {constants, ...stateToSave} = serializedState;
-			await fs.writeFile(sessionPath, JSON.stringify(stateToSave, null, 2), {
-				encoding: 'utf8',
-				mode: 0o600,
-			});
+			await fs.writeFile(
+				pendingSessionPath,
+				JSON.stringify(stateToSave, null, 2),
+				{
+					encoding: 'utf8',
+					mode: 0o600,
+				},
+			);
+			await fs.rename(pendingSessionPath, sessionPath);
 		} catch (error) {
+			await fs.unlink(pendingSessionPath).catch(() => undefined);
 			this.logger.error('Error saving session:', error);
 			throw error;
 		}

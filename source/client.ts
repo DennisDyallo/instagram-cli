@@ -43,6 +43,10 @@ import {
 	getBestMediaUrl,
 } from './utils/message-parser.js';
 import {createContextualLogger} from './utils/logger.js';
+import {
+	applyInstagramBrowserCookies,
+	captureInstagramBrowserCookies,
+} from './auth/browser-login.js';
 
 export type LoginResult = {
 	success: boolean;
@@ -217,7 +221,7 @@ export class InstagramClient extends EventEmitter {
 	public async login(
 		username: string,
 		password: string,
-		options?: {initializeRealtime: boolean},
+		options?: {initializeRealtime: boolean; runPostLoginFlow?: boolean},
 	): Promise<LoginResult> {
 		const loginOptions = options ?? {initializeRealtime: true};
 		try {
@@ -239,6 +243,7 @@ export class InstagramClient extends EventEmitter {
 			await this.ig.account.login(username, password);
 			await this.postLoginSetup(username, {
 				initializeRealtime: loginOptions.initializeRealtime,
+				runPostLoginFlow: loginOptions.runPostLoginFlow,
 			});
 
 			return {success: true, username};
@@ -266,6 +271,50 @@ export class InstagramClient extends EventEmitter {
 				success: false,
 				error: error instanceof Error ? error.message : 'Unknown login error',
 			};
+		}
+	}
+
+	public async loginByBrowser(
+		username: string,
+		options?: {
+			onStatus?: (message: string) => void;
+		},
+	): Promise<LoginResult> {
+		try {
+			await this.configManager.initialize();
+			this.username = username;
+			this.sessionManager = new SessionManager(username);
+			this.ig.state.generateDevice(username);
+
+			const dataDirectory = this.configManager.get('advanced.dataDir');
+			const cookies = await captureInstagramBrowserCookies({
+				userDataDir: join(dataDirectory, 'browser-profile'),
+				onStatus: options?.onStatus,
+			});
+			applyInstagramBrowserCookies(this.ig, cookies);
+
+			options?.onStatus?.('Validating the Instagram browser session...');
+			const currentUser = await this.ig.account.currentUser();
+			if (currentUser.username.toLowerCase() !== username.toLowerCase()) {
+				return {
+					success: false,
+					error: `Browser session belongs to @${currentUser.username}, expected @${username}.`,
+				};
+			}
+
+			this.ig.request.end$.subscribe(async () => {
+				await this.saveSessionState();
+			});
+			await this.postLoginSetup(username, {
+				initializeRealtime: false,
+				runPostLoginFlow: false,
+			});
+
+			return {success: true, username: currentUser.username};
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			this.logger.error(`Browser login failed: ${message}`);
+			return {success: false, error: message};
 		}
 	}
 
@@ -334,6 +383,7 @@ export class InstagramClient extends EventEmitter {
 
 	public async loginBySession(options?: {
 		initializeRealtime: boolean;
+		runPostLoginFlow?: boolean;
 	}): Promise<LoginResult> {
 		// No need to perform preLoginFlow here as session login does not require it
 		// This is not verified just a guess based on the purpose of preLoginFlow...
@@ -363,6 +413,7 @@ export class InstagramClient extends EventEmitter {
 
 			await this.postLoginSetup(this.username, {
 				initializeRealtime: sessionOptions.initializeRealtime,
+				runPostLoginFlow: sessionOptions.runPostLoginFlow,
 			});
 			return {success: true, username: this.username ?? undefined};
 		} catch (error) {
@@ -1321,10 +1372,11 @@ export class InstagramClient extends EventEmitter {
 		username: string,
 		options: {
 			initializeRealtime?: boolean;
+			runPostLoginFlow?: boolean;
 		},
 	): Promise<void> {
 		const originalUsername = username;
-		const {initializeRealtime = true} = options;
+		const {initializeRealtime = true, runPostLoginFlow = true} = options;
 
 		await this.saveSessionState();
 
@@ -1356,7 +1408,7 @@ export class InstagramClient extends EventEmitter {
 				}
 			})(),
 			(async () => {
-				if (!this.loginFlowStates.postLoginDone) {
+				if (runPostLoginFlow && !this.loginFlowStates.postLoginDone) {
 					await this.postLoginFlow();
 					// Continue even if postLoginFlow fails
 					this.loginFlowStates.postLoginDone = true;
