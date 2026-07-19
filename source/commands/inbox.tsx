@@ -8,6 +8,7 @@ import {
 	outputText,
 } from '../utils/one-turn.js';
 import {type InstagramClient} from '../client.js';
+import {type Thread} from '../types/instagram.js';
 
 export const description = 'List inbox threads, or search threads by title';
 
@@ -37,6 +38,14 @@ export const options = zod.object({
 			option({
 				alias: 'l',
 				description: 'Maximum number of threads to show',
+			}),
+		),
+	pages: zod
+		.number()
+		.default(1)
+		.describe(
+			option({
+				description: 'Maximum number of inbox pages to fetch',
 			}),
 		),
 	search: zod
@@ -105,13 +114,23 @@ export default function Inbox({options}: Properties) {
 				return;
 			}
 
-			const {threads} = await client.getThreads();
-			const limited = threads.slice(0, options.limit);
+			const allThreads: Thread[] = [];
+			let hasMore = false;
+			const maxPages = Math.max(1, options.pages);
+			for (let page = 0; page < maxPages; page++) {
+				// eslint-disable-next-line no-await-in-loop
+				const result = await client.getThreads(page > 0);
+				allThreads.push(...result.threads);
+				hasMore = result.hasMore;
+				if (!hasMore) break;
+			}
+
+			const limited = allThreads.slice(0, options.limit);
 
 			if (isJson) {
 				outputJson(
-					jsonSuccess(
-						limited.map(t => ({
+					jsonSuccess({
+						threads: limited.map(t => ({
 							id: t.id,
 							title: t.title,
 							users: t.users.map(u => u.username),
@@ -127,7 +146,8 @@ export default function Inbox({options}: Properties) {
 							lastActivity: t.lastActivity,
 							unread: t.unread,
 						})),
-					),
+						hasMore,
+					}),
 				);
 				return;
 			}
