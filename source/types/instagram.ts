@@ -93,6 +93,9 @@ export type Thread = {
 	id: string;
 	title: string;
 	users: User[];
+	recentMessages: Message[];
+	hasOlderMessages: boolean;
+	oldestCursor?: string;
 	lastMessage?: Message;
 	lastActivity: Date;
 	unread: boolean;
