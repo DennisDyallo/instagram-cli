@@ -561,6 +561,12 @@ export class InstagramClient extends EventEmitter {
 				id: thread.thread_id,
 				title: this.getThreadTitle(thread),
 				users: this.getThreadUsers(thread),
+				recentMessages: this.parseMessages(
+					thread.items ?? [],
+					thread.thread_id,
+				),
+				hasOlderMessages: thread.has_older ?? false,
+				oldestCursor: thread.oldest_cursor || undefined,
 				lastMessage: this.getLastMessage(thread),
 				lastActivity: new Date(Number(thread.last_activity_at) / 1000),
 				// This field is not documented but appears to indicate unread status
@@ -628,6 +634,9 @@ export class InstagramClient extends EventEmitter {
 							isVerified: user.is_verified,
 						},
 					],
+					recentMessages: [],
+					hasOlderMessages: false,
+					oldestCursor: undefined,
 					lastMessage: undefined,
 					lastActivity: new Date(),
 					unread: false,
@@ -676,6 +685,9 @@ export class InstagramClient extends EventEmitter {
 							isVerified: user.is_verified,
 						},
 					],
+					recentMessages: [],
+					hasOlderMessages: false,
+					oldestCursor: undefined,
 					lastMessage: undefined,
 					lastActivity: new Date(),
 					unread: false,
@@ -734,6 +746,12 @@ export class InstagramClient extends EventEmitter {
 				users: this.getThreadUsers(
 					thread as unknown as DirectInboxFeedResponseThreadsItem,
 				),
+				recentMessages: this.parseMessages(
+					thread.items ?? [],
+					thread.thread_id,
+				),
+				hasOlderMessages: thread.has_older ?? false,
+				oldestCursor: thread.oldest_cursor || undefined,
 				lastMessage: this.getLastMessage(
 					thread as unknown as DirectInboxFeedResponseThreadsItem,
 				),
@@ -808,18 +826,10 @@ export class InstagramClient extends EventEmitter {
 				oldest_cursor: cursor ?? '',
 			});
 			const items = await thread.items();
-			const messages = items
-				.map(item =>
-					// eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-					parseMessageItem(item as any, threadId, {
-						userCache: this.userCache,
-						currentUserId: this.ig.state.cookieUserId,
-					}),
-				)
-				.filter((message): message is Message => message !== undefined);
+			const messages = this.parseMessages(items, threadId);
 
 			return {
-				messages: messages.reverse(),
+				messages,
 				cursor: thread.cursor,
 			};
 		} catch (error) {
@@ -1274,6 +1284,25 @@ export class InstagramClient extends EventEmitter {
 			profilePicUrl: user.profile_pic_url,
 			isVerified: user.is_verified || false,
 		}));
+	}
+
+	private parseMessages(
+		items: readonly unknown[],
+		threadId: string,
+	): Message[] {
+		return items
+			.map(item =>
+				parseMessageItem(
+					item as Parameters<typeof parseMessageItem>[0],
+					threadId,
+					{
+						userCache: this.userCache,
+						currentUserId: this.ig.state.cookieUserId,
+					},
+				),
+			)
+			.filter((message): message is Message => message !== undefined)
+			.reverse();
 	}
 
 	private getLastMessage(

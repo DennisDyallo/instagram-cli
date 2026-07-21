@@ -9,6 +9,7 @@ import {
 	resolveThread,
 } from '../utils/one-turn.js';
 import {type InstagramClient} from '../client.js';
+import {serializeMessage} from '../utils/json-serializers.js';
 
 export const description =
 	'Read messages from a thread, optionally marking as seen or downloading media';
@@ -172,19 +173,7 @@ export default function Read({args: commandArgs, options}: Properties) {
 				outputJson(
 					jsonSuccess({
 						threadId,
-						messages: limited.map(m => ({
-							id: m.id,
-							itemType: m.itemType,
-							text: 'text' in m ? m.text : undefined,
-							media:
-								m.itemType === 'media' && 'media' in m
-									? {id: m.media.id, mediaType: m.media.media_type}
-									: undefined,
-							userId: m.userId,
-							username: m.username,
-							timestamp: m.timestamp,
-							isOutgoing: m.isOutgoing,
-						})),
+						messages: limited.map(message => serializeMessage(message)),
 						cursor: nextCursor,
 						markedSeen: options.markSeen && limited.length > 0,
 					}),

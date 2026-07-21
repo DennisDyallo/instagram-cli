@@ -364,6 +364,9 @@ class MockClient extends EventEmitter {
 					id: `PENDING_${user.pk}`,
 					title: `${user.username}${fullName}`,
 					users: [user],
+					recentMessages: [],
+					hasOlderMessages: false,
+					oldestCursor: undefined,
 					lastActivity: new Date(),
 					unread: false,
 				};
@@ -397,6 +400,9 @@ class MockClient extends EventEmitter {
 			id: String(userPk),
 			title: user.fullName || user.username,
 			users: [user],
+			recentMessages: [],
+			hasOlderMessages: false,
+			oldestCursor: undefined,
 			lastActivity: new Date(),
 			unread: false,
 		};

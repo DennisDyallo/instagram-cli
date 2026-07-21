@@ -9,6 +9,10 @@ import {
 } from '../utils/one-turn.js';
 import {type InstagramClient} from '../client.js';
 import {type Thread} from '../types/instagram.js';
+import {
+	serializeInboxThread,
+	serializeMessage,
+} from '../utils/json-serializers.js';
 
 export const description = 'List inbox threads, or search threads by title';
 
@@ -62,6 +66,26 @@ type Properties = {
 	readonly options: zod.infer<typeof options>;
 };
 
+export async function fetchInboxPages(
+	client: Pick<InstagramClient, 'getThreads'>,
+	pages: number,
+): Promise<{threads: Thread[]; hasMore: boolean; pagesFetched: number}> {
+	const threads: Thread[] = [];
+	let hasMore = false;
+	let pagesFetched = 0;
+	const maxPages = Math.max(1, pages);
+	for (let page = 0; page < maxPages; page++) {
+		// eslint-disable-next-line no-await-in-loop
+		const result = await client.getThreads(page > 0);
+		pagesFetched++;
+		threads.push(...result.threads);
+		hasMore = result.hasMore;
+		if (!hasMore) break;
+	}
+
+	return {threads, hasMore, pagesFetched};
+}
+
 export default function Inbox({options}: Properties) {
 	const run = useCallback(
 		async (client: InstagramClient) => {
@@ -94,6 +118,11 @@ export default function Inbox({options}: Properties) {
 								users: r.thread.users.map(u => u.username),
 								score: r.score,
 								lastActivity: r.thread.lastActivity,
+								recentMessages: r.thread.recentMessages.map(message =>
+									serializeMessage(message),
+								),
+								hasOlderMessages: r.thread.hasOlderMessages,
+								oldestCursor: r.thread.oldestCursor,
 							})),
 						),
 					);
@@ -114,39 +143,20 @@ export default function Inbox({options}: Properties) {
 				return;
 			}
 
-			const allThreads: Thread[] = [];
-			let hasMore = false;
-			const maxPages = Math.max(1, options.pages);
-			for (let page = 0; page < maxPages; page++) {
-				// eslint-disable-next-line no-await-in-loop
-				const result = await client.getThreads(page > 0);
-				allThreads.push(...result.threads);
-				hasMore = result.hasMore;
-				if (!hasMore) break;
-			}
+			const {
+				threads: allThreads,
+				hasMore,
+				pagesFetched,
+			} = await fetchInboxPages(client, options.pages);
 
 			const limited = allThreads.slice(0, options.limit);
 
 			if (isJson) {
 				outputJson(
 					jsonSuccess({
-						threads: limited.map(t => ({
-							id: t.id,
-							title: t.title,
-							users: t.users.map(u => u.username),
-							lastMessage: t.lastMessage
-								? {
-										id: t.lastMessage.id,
-										itemType: t.lastMessage.itemType,
-										text:
-											'text' in t.lastMessage ? t.lastMessage.text : undefined,
-										timestamp: t.lastMessage.timestamp,
-									}
-								: undefined,
-							lastActivity: t.lastActivity,
-							unread: t.unread,
-						})),
+						threads: limited.map(thread => serializeInboxThread(thread)),
 						hasMore,
+						pagesFetched,
 					}),
 				);
 				return;

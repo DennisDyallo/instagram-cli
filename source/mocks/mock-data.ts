@@ -322,6 +322,9 @@ export const mockThreads: Thread[] = [
 		unread: true,
 		lastActivity: new Date(Date.now() - 60_000 * 5),
 		lastMessage: mockMessages[0],
+		recentMessages: [mockMessages[0]!],
+		hasOlderMessages: false,
+		oldestCursor: undefined,
 	},
 	{
 		id: 'thread2',
@@ -343,6 +346,9 @@ export const mockThreads: Thread[] = [
 				{emoji: '💪', senderId: 'user1'},
 			],
 		},
+		recentMessages: [],
+		hasOlderMessages: false,
+		oldestCursor: undefined,
 	},
 	{
 		id: 'thread3',
@@ -364,6 +370,9 @@ export const mockThreads: Thread[] = [
 				{emoji: '✅', senderId: 'user1'},
 			],
 		},
+		recentMessages: [],
+		hasOlderMessages: false,
+		oldestCursor: undefined,
 	},
 ];
 
