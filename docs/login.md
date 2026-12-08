@@ -146,3 +146,11 @@ Login-related config keys:
 - **Challenge retry**: Multiple attempts allowed
 - **Connection resilience**: HTTP/2 sessions are properly invalidated and reconnected on socket timeout or stream error; safe idempotent preflight requests retry once on connection failures
 - **Client cleanup**: Automatic shutdown on component unmount
+
+## Fork notes: browser login
+
+This fork's browser-based login (`auth login --browser`) is not on this branch.
+It was written against the old `accounts/login` flow and changed the login
+path and the `instagram-private-api` patch, so it does not apply cleanly to
+the CAA/Bloks flow. It lives on the fork branch `feat/browser-login-legacy`
+(DennisDyallo/instagram-cli). Porting it to the CAA flow is future work.
